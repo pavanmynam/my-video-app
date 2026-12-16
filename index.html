@@ -1,41 +1,46 @@
 <!DOCTYPE html>
-<html>
+<html lang="te">
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PadhAI Video</title>
+<title>PadhAI Image</title>
 <style>
-body{font-family:sans-serif;text-align:center;padding:20px;max-width:600px;margin:auto}
-.box{background:#f3f4f6;padding:15px;border-radius:10px;text-align:left;word-wrap:break-word;white-space:pre-wrap;font-size:14px;line-height:1.5}
-input{width:90%;padding:12px;border-radius:8px;border:1px solid #ccc}
-button{padding:12px 25px;background:#7c3aed;color:white;border:0;border-radius:8px;margin-top:10px;cursor:pointer}
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;padding:20px 16px 48px;max-width:600px;margin:auto;color:#1c1830;background:#faf9fd}
+h1{font-size:24px;margin:0 0 4px}p{margin:0 0 16px;color:#565069}
+label{font-weight:600;display:block;margin-bottom:6px}
+textarea{width:100%;min-height:96px;padding:12px;border-radius:10px;border:1px solid #cdc7de;font:inherit;background:#fff}
+button,.dl{display:block;width:100%;padding:14px;background:#5b2bbd;color:#fff;border:0;border-radius:10px;margin-top:12px;font:700 16px system-ui;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.6}button.ex{background:#fff;color:#5b2bbd;border:1px solid #cdc7de;text-align:left;font-weight:500;font-size:15px}
+#msg{margin:14px 0;min-height:24px}#msg.bad{color:#a51d1d}img{width:100%;border-radius:10px;display:block}
+h2{font-size:17px;margin:28px 0 4px}
 </style>
 </head>
 <body>
-<h2>🎬 PadhAI Video Generator</h2>
-
-<div class="box">
-<b>Formula:</b> [Subject] + [Action] + [Place] + [Style] + [Camera]
-
-<b>❌ Bad:</b> "boy running" → blurry cartoon
-
-<b>✅ Best:</b> "a realistic 10-year-old Telugu boy named Balaji, wearing blue school uniform, running fast in a dusty school playground, sweat on face, motion blur, ultra realistic skin, 8k, cinematic, bright sunlight, side tracking shot" → 95% match
-</div>
-
-<br>
-<input id="t" placeholder="Ex: Telugu boy running in playground">
-<br>
-<button onclick="gen()">Generate Video</button>
-<div id="out" style="margin-top:20px"></div>
-
+<h1>PadhAI Image</h1>
+<p>Meeru rasindi bomma ga maarustundi. Video kaadu, photo matrame.</p>
+<form id="f"><label for="t">Em bomma kavali? (English lo aithe baaga vastundi)</label>
+<textarea id="t" maxlength="600" placeholder="Telugu boy running in a school playground, morning light"></textarea>
+<button id="go">Bomma tayaru cheyi</button></form>
+<div id="msg" role="status"></div><div id="out"></div>
+<h2>Example nokkandi</h2>
+<button class="ex" type="button">A 10-year-old boy in blue school uniform running in a dusty playground, side view, bright sunlight</button>
+<button class="ex" type="button">Solar system model on a classroom table, colourful planets, close-up</button>
 <script>
-async function gen(){
-let p=document.getElementById('t').value;
-if(!p) return alert("Text ivvu bro!");
-document.getElementById('out').innerHTML="⏳ 10 sec lo video vastadi...";
-let r=await fetch(`/api/generate?prompt=${encodeURIComponent(p)}`);
-let d=await r.json();
-document.getElementById('out').innerHTML=`<img src="${d.video}" style="width:100%;border-radius:12px"><br><br><a href="${d.video}" target="_blank"><button>Download</button></a>`;
-}
+const $=i=>document.getElementById(i);
+document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>{$('t').value=b.textContent;$('t').focus()});
+$('f').onsubmit=async e=>{
+  e.preventDefault(); const prompt=$('t').value.trim(), m=$('msg'); m.className='';
+  if(!prompt){m.className='bad';m.textContent='Em bomma kavalo rayandi.';return}
+  $('go').disabled=true; $('out').replaceChildren(); m.textContent='Tayaru avutundi... 10-30 sec pattochu.';
+  try{
+    const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+    const d=await r.json().catch(()=>({})); if(!r.ok||!d.image) throw new Error(d.error||'Server pani cheyyatledu. Malli try cheyandi.');
+    const img=new Image(); img.src=d.image; img.alt=prompt;
+    const a=document.createElement('a'); a.href=d.image; a.download='padhai-image.jpg'; a.className='dl'; a.textContent='Download';
+    $('out').append(img,a); m.textContent='';
+  }catch(x){m.className='bad';m.textContent=x.message==='Failed to fetch'?'Net chudandi, malli try cheyandi.':x.message}
+  $('go').disabled=false;
+};
 </script>
 </body>
 </html>

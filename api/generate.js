@@ -1,37 +1,27 @@
+import { InferenceClient } from '@huggingface/inference'
+
+const MODEL = 'black-forest-labs/FLUX.1-schnell'
+
 export default async function handler(req, res) {
-  const prompt = req.query.prompt || "a cute cat";
-  const HF_TOKEN = process.env.HF_TOKEN;
-
-  if (!HF_TOKEN) {
-    return res.status(500).json({ error: "HF_TOKEN ledu bro - Vercel lo add chey" });
-  }
-
+  res.setHeader('Cache-Control', 'no-store')
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST matrame' })
+  const prompt = String(req.body?.prompt || '').trim().slice(0, 600)
+  if (!prompt) return res.status(400).json({ error: 'Em bomma kavalo rayandi.' })
+  const token = process.env.HF_TOKEN
+  if (!token) return res.status(503).json({ error: 'HF_TOKEN inka pettaledu. Vercel > Settings > Environment Variables lo add cheyandi.' })
   try {
-    // FREE model - FLUX - super realistic
-    const response = await fetch("https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${HF_TOKEN}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ 
-        inputs: prompt + ", realistic, ultra detailed, 8k, cinematic, photorealistic",
-        parameters: { guidance_scale: 7.5 }
-      })
-    });
-
-    if (!response.ok) {
-      // Model busy aithe fallback
-      const fallback = `https://picsum.photos/seed/${Date.now()}/1280/720`;
-      return res.json({ video: fallback, note: "Model loading, retry after 10 sec" });
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString('base64');
-    const imageUrl = `data:image/jpeg;base64,${base64}`;
-    
-    res.json({ video: imageUrl });
+    const blob = await new InferenceClient(token).textToImage(
+      { model: MODEL, inputs: `${prompt}, realistic, detailed, cinematic light` },
+      { outputType: 'blob' },
+    )
+    const data = Buffer.from(await blob.arrayBuffer()).toString('base64')
+    return res.status(200).json({ image: `data:${blob.type || 'image/jpeg'};base64,${data}` })
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    console.error('image failed', e)
+    const text = String(e?.message || '')
+    const why = /credit|402|quota|exceeded/i.test(text) ? 'Hugging Face free limit aipoyindi. Vachhe nela malli vastundi.'
+      : /401|403|authoriz|token/i.test(text) ? 'HF_TOKEN pani cheyyatledu. Kotha token pettandi.'
+      : 'Bomma tayaru kaaledu. Konchem sepu aagi malli try cheyandi.'
+    return res.status(502).json({ error: why })
   }
 }
